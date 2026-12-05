@@ -1,0 +1,12 @@
+/*
+!/.gitignore
+!/README.md
+!/profile/
+/profile/*
+!/profile/user-components-x64/
+/profile/user-components-x64/*
+!/profile/user-components-x64/foo_uie_jsplitter/
+/profile/user-components-x64/foo_uie_jsplitter/*
+!/profile/user-components-x64/foo_uie_jsplitter/default.jpg
+!/profile/user-components-x64/foo_uie_jsplitter/custom-panels/
+/profile/user-components-x64/foo_uie_jsplitter/custom-panels/.*
