@@ -11,7 +11,7 @@ Some scripts are more functional than others, this is a work-in-progress.
 ## Configuring DraculaGreen scripts
 
 Features are controlled by editing each panel's properties.
-In general,
+In general:
 * Higher `SCOPE` panel property values increase features.
 * `ORBIT` panel properties range from 0 to 8 row-wise where 0 denotes screen top left, 4 denotes middle, and 8 denotes screen bottom right.
 * All time durations are specified in milliseconds.
@@ -40,6 +40,7 @@ Provides application button bar.
 * provides dynamic tool tips based on state
 * buttons remain proportionally spaced to fit layout size
 * minimum panel size set to size with all gaps removed
+
 Requirements for full functionality
 * Lyrics Show Panel v3 component (foo_uie_lyrics3) for balloon button
 * layouts named *Layout 1* thru *Layout 5* exist for screen buttons
@@ -47,9 +48,8 @@ Requirements for full functionality
 
 Roadmap
 * add hi-res display support
-  * replace bitmaps with scaled vector images
+  * replace bitmaps with scalable images
 * add/remove button sets based on panel width
-* internal: update script to ES2022 with classes
 
 ### track-art.js
 Displays album artwork.
@@ -59,6 +59,7 @@ Displays album artwork.
 * middle click for first image
 * shows no-art image when no files found in first image list
 * optionally shows zoom factor at supplied orbit
+
 Roadmap
 * show station art for streams
 * add orbital display of total image count
@@ -67,13 +68,16 @@ Roadmap
 Provides display of track artist, name, and other track information.
 * supports streams and files
 * separate orbits may be specified for primary info and secondary info
+
 Configuration
 * Edit panel orbit/scope properties to configure up to 3 text blocks
   * `META_` - for displaying track metadata
   * `SITE_` - for displaying stream source information
   * `TECH_` - for displaying stream data information
+
 Layout configuration
 * nest a panel under this JSplitter container to show this panel only when content is a stream
+
 Requirements
 * for optimal results, conform tags to DraculaGreen tagging standards below
 
@@ -82,10 +86,9 @@ Display and edit rating of current track.
 * click on one of 5 stars for rating of 1-5
 * click left margin to remove rating
 * color changes after track played first time
+
 Requirements
 * Playback Statistics component (foo_playcount)
-Roadmap
-* internal: update script to ES2022 with classes
 
 ### track-rg.js
 Display ReplayGain info using `SCOPE` and `ORBIT` panel properties.
@@ -132,7 +135,7 @@ By removing variant information from the album title tag,
 various album releases are easily grouped together.
 
 DraculaGreen metatags with FLAC tag names given. See MP3 exceptions below.
-Here are tags used by DraculaGreen scripts.
+Here are tags used by DraculaGreen scripts:
 * `ALBUMARTIST` - album artist
   * tag required if all `ARTIST` values are not same for album
   * must be same for all tracks on album
