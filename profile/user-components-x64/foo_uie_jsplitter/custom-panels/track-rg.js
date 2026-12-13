@@ -71,31 +71,32 @@ class GainTrack {
   #trackGain;
   #trackPeak;
   #gainLines;
-
   get albumGain() { return this.#albumGain; }
   get albumPeak() { return this.#albumPeak; }
   get trackGain() { return this.#trackGain; }
   get trackPeak() { return this.#trackPeak; }
 
-  initGain() {
-    this.#albumGain = this.#albumPeak = this.#trackGain = this.#trackPeak = null;
-  }
-
-  init() {
-    this.initGain();
+  #init() {
+    this.#initGain();
     this.#gainLines = null;
   }
 
-  parse (h) {
-    this.init();
+  #initGain() {
+    this.#albumGain = this.#albumPeak = this.#trackGain = this.#trackPeak = null;
+  }
+
+  parse (playingItemMeta, focusItemMeta) {
+    this.#init();
+    const h = playingItemMeta ?? focusItemMeta;
     if (h===null)
       return;
+
     this.#albumGain = fb.TitleFormat('%replaygain_album_gain%').EvalWithMetadb(h);
     this.#albumPeak = fb.TitleFormat('%replaygain_album_peak%').EvalWithMetadb(h);
     this.#trackGain = fb.TitleFormat('%replaygain_track_gain%').EvalWithMetadb(h);
     this.#trackPeak = fb.TitleFormat('%replaygain_track_peak%').EvalWithMetadb(h);
     if (this.#albumGain=='?' && this.#albumPeak=='?' && this.#trackGain=='?' && this.#trackPeak=='?')
-      this.initGain();
+      this.#initGain();
   }
 
   #buildGainLines() {
@@ -121,8 +122,8 @@ const gainPanel = new GainPanel(
   window.GetProperty ('GAIN_INFO_SCOPE', 1),
   window.GetProperty ('GAIN_INFO_ORBIT', 4));
 
-const track = new GainTrack();
-track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+const gainTrack = new GainTrack();
+gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
 
 /////
 
@@ -137,12 +138,12 @@ function on_font_changed() {
 }
 
 function on_item_focus_change(px,ix0,ix1) {
-  track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_metadb_changed(hz) {
-  track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
 }
 
 function on_paint (gr) {
@@ -152,8 +153,8 @@ function on_paint (gr) {
     window.MinWidth = gr.CalcTextWidth ('M', gainPanel.tinyFont)*15;
     window.MinHeight = gr.CalcTextHeight ('M', gainPanel.tinyFont)*4;
   }
-  if (track.gainLines.length>0)
-    gr.GdiDrawText (track.gainLines, gainPanel.tinyFont, gainPanel.fgColor2, 0, 0, window.Width, window.Height, getOrbitFlags(gainPanel.gainInfoOrbit)|DT_CALCRECT|DT_NOPREFIX);
+  if (gainTrack.gainLines.length>0)
+    gr.GdiDrawText (gainTrack.gainLines, gainPanel.tinyFont, gainPanel.fgColor2, 0, 0, window.Width, window.Height, getOrbitFlags(gainPanel.gainInfoOrbit)|DT_CALCRECT|DT_NOPREFIX);
 }
 
 function on_playback_edited(h) {
@@ -161,16 +162,16 @@ function on_playback_edited(h) {
 }
 
 function on_playback_new_track(h) {
-  track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playback_stop(r) {
-  track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playlist_switch() {
-  track.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  gainTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }

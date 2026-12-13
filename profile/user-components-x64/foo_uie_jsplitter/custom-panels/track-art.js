@@ -246,47 +246,50 @@ class ArtPanel extends TopPanel {
   }
 }
 
-class Track {
+class BaseTrack {
+  static isRawPathAFile (p) { return p.toLowerCase().startsWith('file:'); }
   #path;
   #rawPath;
-  static isStream (p) { return p!==null && ! p.toLowerCase().startsWith('file:'); }
   get path() { return this.#path; }
   get rawPath() { return this.#rawPath; }
-  get folder() { return utils.SplitFilePath (this.#path)[0]; }
-  get isTrack() { return typeof this.#rawPath=='string'; }
-  get noTrack() { return typeof this.#rawPath!='string'; }
-  get isStream() { return Track.isStream (this.#rawPath); }
+  get folder() { return this.#path===null? null : utils.SplitFilePath (this.#path)[0]; }
 
-  init0() {
-    this.#path = null;
-    this.#rawPath = null;
-  }
+  get noTrack() { return this.#rawPath===null; }
+  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile (this.#rawPath); }
+  get isStream() { return this.#rawPath!==null && ! BaseTrack.isRawPathAFile (this.#rawPath); }
 
   constructor() {
-    this.init0();
+    this.#init();
+  }
+
+  #init() {
+    this.#path = this.#rawPath = null;
   }
 
   parse (h) {
-    this.#path = h===null? null : h.Path;
-    this.#rawPath = h===null? null : h.RawPath;
+    this.#init();
+    if (h!==null) {
+      this.#path = h.Path;
+      this.#rawPath = h.RawPath;
+    }
   }
 }
 
-class ArtTrack extends Track {
+class ArtTrack extends BaseTrack {
   #imageList;
   #imageIndex;
   get imageList() { return this.#imageList; }
   get imageIndex() { return this.#imageIndex; }
   get imageCount() { return this.#imageList.length; }
 
-  init() {
-    this.#imageList = [];
-    this.#imageIndex = -1;
-  }
-
   constructor() {
     super();
-    this.init();
+    this.#init();
+  }
+
+  #init() {
+    this.#imageList = [];
+    this.#imageIndex = -1;
   }
 
   firstImage() {
@@ -305,27 +308,26 @@ class ArtTrack extends Track {
     return true;
   }
 
-  parse (h) {
+  parse (np, fo) {
+    const wasFolder = this.folder;
+    const h = np ?? fo;
+    super.parse (h);
     if (h===null) {
-      super.init0();
-      this.init();
+      this.#init();
       artPanel.setNewImage (null);
       return artPanel.fadingImage!==null;
     }
 
-    if (ArtTrack.isStream(h.RawPath)) {
-      this.init();
-      super.parse (h);
+    if (this.isStream) {
+      this.#init();
       artPanel.setNewImage (null);
       return artPanel.fadingImage!==null;
     }
 
-    if (this.folder==utils.SplitFilePath(h.Path)[0])
+    if (this.folder==wasFolder)
       return false;
 
-    this.init();
-    super.parse (h);
-    this.#imageList = [];
+    this.#init();
     loadImages (artPanel.imageNameList, this);
     if (this.#imageList.length==0) {
       this.#imageIndex = -1;
@@ -375,10 +377,10 @@ const artPanel = new ArtPanel(
   window.GetProperty ('ZOOM_INFO_HOLD_MS', 3000),     //  <0 = noDisplay
   window.GetProperty ('ZOOM_INFO_FADE_MS', 1000),     // <=0 = noFade
   window.GetProperty ('DEFAULT_IMAGE_BASENAME', 'default.jpg'),
-  window.GetProperty ('IMAGE_LIST', `[["folder.jpg","front.jpg"],"front-og.jpg","front-alt.jpg","front-lp.jpg","box.jpg","back.jpg","inside.jpg"]`));
+  window.GetProperty ('IMAGE_LIST', `[["folder.jpg","front.jpg","front.webp"],"front-og.jpg","front-alt.jpg","front-lp.jpg","box.jpg",["back.jpg","back.webp"],"inside.jpg"]`));
 
 const artTrack = new ArtTrack();
-if (artTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem()))
+if (artTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem()))
   artPanel.artTimerStart (()=> { window.Repaint(); });
 
 window.MinWidth = Math.max (window.GetProperty ('MIN_WIDTH', 4), 4);
@@ -392,7 +394,7 @@ function on_colours_changed() {
 }
 
 function on_item_focus_change() {
-  if (artTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem()))
+  if (artTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem()))
     artPanel.artTimerStart (()=> { window.Repaint(); });
   if (artPanel.isZoomInfoEnabled)
     artPanel.zoomTimerStart (()=> { window.Repaint(); });
@@ -458,14 +460,14 @@ function on_paint (gr) {
 
 function on_playback_new_track() {
   //console.log('::ART::on_playback_new_track::');
-  artTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  artTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   if (artPanel.isArtDirty)
     artPanel.artTimerStart (()=> { window.Repaint(); } );
 }
 
 function on_playlist_switch() {
   //console.log('::ART::on_playlist_switch::');
-  artTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  artTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   if (artPanel.isArtDirty)
     artPanel.artTimerStart (()=> { window.Repaint(); } );
   if (artPanel.isZoomInfoEnabled)
@@ -473,7 +475,7 @@ function on_playlist_switch() {
 }
 
 function on_playback_stop() {
-  artTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  artTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   if (artPanel.isArtDirty)
     artPanel.artTimerStart (()=> { window.Repaint(); } );
 }

@@ -34,10 +34,10 @@ Roadmap
 * add smooth scrolling & scroll back
 * add per-track tooltips for more track info
 
-### main-buttons.js
+### main-bar.js
 Provides application button bar.
 * various states are indicated by button color
-* provides dynamic tool tips based on state
+* provides dynamic tool tips based on track state
 * buttons remain proportionally spaced to fit layout size
 * minimum panel size set to size with all gaps removed
 
@@ -49,16 +49,20 @@ Requirements for full functionality
 Roadmap
 * add hi-res display support
   * replace bitmaps with scalable images
-* add/remove button sets based on panel width
+* add/remove button sets based on panel width or configuration
 
 ### track-art.js
 Displays album artwork.
-* Image trasitions are animated for smooth effect
-* snaps zoom factor to values that align pixels for better image
+* smooth image transitions
+* snaps image resize factor to simple rations for clearer image
+* if no folder-based art, embedded art is tried
+
+Usage
 * left click to cycle thru album artwork
 * middle click for first image
-* shows no-art image when no files found in first image list
-* optionally shows zoom factor at supplied orbit
+* set `ZOOM_INFO_ORBIT` property to display zoom factor
+* set `DEFAULT_IMAGE_BASENAME` property to no-art image name
+  * shows when no files found in first image list only
 
 Roadmap
 * show station art for streams
@@ -69,7 +73,8 @@ Provides display of track artist, name, and other track information.
 * supports streams and files
 * separate orbits may be specified for primary info and secondary info
 
-Configuration
+Usage
+* left double click to toggle display of meta fields
 * Edit panel orbit/scope properties to configure up to 3 text blocks
   * `META_` - for displaying track metadata
   * `SITE_` - for displaying stream source information
@@ -81,7 +86,7 @@ Layout configuration
 Requirements
 * for optimal results, conform tags to DraculaGreen tagging standards below
 
-### track-ratings.js
+### track-rating.js
 Display and edit rating of current track.
 * click on one of 5 stars for rating of 1-5
 * click left margin to remove rating

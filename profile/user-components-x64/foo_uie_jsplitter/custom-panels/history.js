@@ -73,49 +73,41 @@ class HistoryPanel extends TopPanel {
   }
 }
 
-class PlayingTrack {
+class BaseTrack {
   #rawPath;
   static isRawPathAFile (p) { return p!==null && p.toLowerCase().startsWith('file:'); }
   get isTrack() { return this.#rawPath!==null; }
-  get isFile() { return PlayingTrack.isRawPathAFile (this.#rawPath); }
+  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile (this.#rawPath); }
 
   constructor() {
-    this.RawPath = null;
-  }
-
-  init() {
     this.#rawPath = null;
   }
 
-  parse (np) {
-    this.init();
-    if (np===null)
-      return;
-    this.#rawPath = np.RawPath;
+  parse (h) {
+    this.#rawPath = h===null? null : h.RawPath;
   }
 }
 
-class HistoryTrack extends PlayingTrack {
+class HistoryTrack extends BaseTrack {
   #artist;
   #title;
   get artist() { return this.#artist; }
   get title() { return this.#title; }
 
-  init() {
-    super.init();
+  constructor() {
+    super();
+    this.#init();
+  }
+
+  #init() {
     this.#artist = null;
     this.#title = null;
   }
 
-  constructor() {
-    super();
-    this.init();
-  }
-
-  parse (h) {
-    super.parse (h);
-    this.#artist = fb.TitleFormat('%artist%').Eval(h);
-    this.#title = fb.TitleFormat('%title%').Eval(h);
+  parse (playingItemMeta) {
+    super.parse (playingItemMeta);
+    this.#artist = fb.TitleFormat('%artist%').Eval(playingItemMeta);
+    this.#title = fb.TitleFormat('%title%').Eval(playingItemMeta);
     return this;
   }
 }
@@ -124,9 +116,9 @@ const historyPanel = new HistoryPanel(
   window.GetProperty ('HISTORY_FONT', 'Segoe UI'),
   window.GetProperty ('HISTORY_LIMIT', 500)
 );
+historyPanel.loadHistory ('.playHistory.txt');
 
 const historyTrack = new HistoryTrack();
-historyPanel.loadHistory ('.playHistory.txt');
 
 /////
 

@@ -136,7 +136,9 @@ class InfoPanel extends TopPanel {
   }
 }
 
-class Track {
+class BaseTrack {
+  static isRawPathAFile (p) { return p.toLowerCase().startsWith('file:'); }
+
   #path;
   #rawPath;
   #codec;
@@ -151,11 +153,10 @@ class Track {
   #infoLines;
   #siteLines;
 
-  static isRawPathAFile (p) { return p.toLowerCase().startsWith('file:'); }
   get rawPath() { return this.#rawPath; }
   get noTrack() { return this.#rawPath===null; }
-  get isFile() { return this.#rawPath!==null && Track.isRawPathAFile (this.#rawPath); }
-  get isStream() { return this.#rawPath!==null && ! Track.isRawPathAFile (this.#rawPath); }
+  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile (this.#rawPath); }
+  get isStream() { return this.#rawPath!==null && ! BaseTrack.isRawPathAFile (this.#rawPath); }
   get codec() { return this.#codec; }
   get codecProfile() { return this.#codecProfile; }
   get actualBitRate() { return this.#actualBitRate; }
@@ -265,7 +266,7 @@ class Track {
   }
 }
 
-class InfoTrack extends Track {
+class InfoTrack extends BaseTrack {
   #tagType;
   #station;
   #siteUrl;
@@ -337,7 +338,6 @@ class InfoTrack extends Track {
   }
 
   parseStreamMetadata (h) {
-    super.parse(h);
     this.#trackTitle = fb.TitleFormat('%title%').Eval();
     this.#trackArtist = fb.TitleFormat('%artist%').Eval().qmOrEmptyToNull();
     this.#station = fb.TitleFormat('%title%').EvalWithMetadb(h);
@@ -346,7 +346,6 @@ class InfoTrack extends Track {
   }
 
   parseFileMetadata (h) {
-    super.parse(h);
     this.#tagType = fb.TitleFormat('%__tagtype%').EvalWithMetadb(h).qmToNull();
     this.#meta_RELEASE_DATE = fb.TitleFormat('%release date%').EvalWithMetadb(h).qmToNull();
     this.#meta_YEAR = fb.TitleFormat('%year%').EvalWithMetadb(h).qmToNull();

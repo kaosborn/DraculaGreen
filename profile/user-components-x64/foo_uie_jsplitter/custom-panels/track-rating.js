@@ -92,15 +92,15 @@ class RatingsPanel extends TopPanel {
   }
 }
 
-class Track {
+class BaseTrack {
+  static isRawPathAFile (p) { return p.toLowerCase().startsWith('file:'); }
   #path;
   #rawPath;
-  static isRawPathAFile (p) { return p.toLowerCase().startsWith('file:'); }
   get path() { return this.#path; }
   get rawPath() { return this.#rawPath; }
   get noTrack() { return this.#rawPath===null; }
-  get isFile() { return this.#rawPath!==null && Track.isRawPathAFile (this.#rawPath); }
-  get isStream() { return this.#rawPath!==null && ! Track.isRawPathAFile (this.#rawPath); }
+  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile (this.#rawPath); }
+  get isStream() { return this.#rawPath!==null && ! BaseTrack.isRawPathAFile (this.#rawPath); }
 
   parse (h) {
     this.#path = h===null? null : h.Path;
@@ -108,13 +108,14 @@ class Track {
   }
 }
 
-class RatingsTrack extends Track {
+class RatingsTrack extends BaseTrack {
   #playCount;
   #rating;
   get playCount() { return this.#playCount; }
   get rating() { return this.#rating; }
 
-  parse (h) {
+  parse (playingItemMeta, focusItemMeta) {
+    const h = playingItemMeta ?? focusItemMeta;
     super.parse (h);
     if (this.isFile) {
       this.#playCount = Number (fb.TitleFormat("%play_count%").EvalWithMetadb(h));
@@ -129,7 +130,7 @@ class RatingsTrack extends Track {
 
 const ratingsPanel = new RatingsPanel ('Tahoma', 6);
 const ratingsTrack = new RatingsTrack();
-ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
 
 /////
 
@@ -137,7 +138,7 @@ let hotCursor = false;
 let dirtySize = false;
 
 function on_colours_changed() {
-	ratingPanel.initColors();
+	ratingsPanel.initColors();
 	window.Repaint();
 }
 
@@ -147,13 +148,13 @@ function on_focus (isFocus) {
 }
 
 function on_item_focus_change (px,ix0,ix1) {
-  ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_metadb_changed (hList, isFromHook) {
   if (isFromHook) {
-    ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+    ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
     window.Repaint();
   }
 }
@@ -218,22 +219,22 @@ function on_paint (gr) {
 }
 
 function on_playback_edited() {
-  ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playback_new_track() {
-  ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playback_stop() {
-  ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playlist_switch() {
-  ratingsTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  ratingsTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
