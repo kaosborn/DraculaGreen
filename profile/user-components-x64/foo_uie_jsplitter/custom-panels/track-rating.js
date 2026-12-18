@@ -11,7 +11,11 @@ const DT_CALCRECT = 0x00000400;
 const DT_NOPREFIX = 0x00000800;
 const IDC_HAND = 32649;
 
-class TopPanel {
+const FONT_SIZE_MIN = 3;
+const FONT_SIZE_MAX = 72;
+
+class BasePanel {
+  static #font5List = new Array(FONT_SIZE_MAX+1).fill(null);
   #fgColor1;
   #fgColor2;
   #bgColor;
@@ -19,26 +23,24 @@ class TopPanel {
   #font0;
   #font5;
   #font5Name;
-  #maxFontSizeRatio;
-  #width=0;
-  #height=0;
+  #fontSizeRatioMax;
+  #width;
+  #height;
 
   get fgColor1() { return this.#fgColor1; }
   get fgColor2() { return this.#fgColor2; }
   get hlColor() { return this.#hlColor; }
   get bgColor() { return this.#bgColor; }
-  get uiFont() { return this.#font0; }
-  get tinyFont() { return this.#font5 ?? (this.#font5 = GdiFont (this.#font5Name, this.#font0.Size)); }
+  get fb2kFont() { return this.#font0; }
+  get tinyFont() { return this.#font5; }
   get width() { return this.#width; }
-
   get tinyFontName() { return this.#font5Name; }
-  get maxFontSizeRatio() { return this.#maxFontSizeRatio; }
-  get maxFontSize() { return Math.floor (this.#font0.Size * this.#maxFontSizeRatio); }
+  get fontSizeRatioMax() { return this.#fontSizeRatioMax; }
 
-  constructor (fontName, maxFontSizeRatio) {
+  constructor (fontName, fontSizeRatioMax) {
     this.initColors();
     this.#font5Name = fontName;
-    this.#maxFontSizeRatio = maxFontSizeRatio;
+    this.#fontSizeRatioMax = fontSizeRatioMax;
     this.initFont();
   }
 
@@ -56,39 +58,43 @@ class TopPanel {
 
   initFont() {
     this.#font0 = window.GetFontCUI(0);
-    this.#font5 = null;
   }
 
   setTinyFontSize (fontSize) {
-    this.#font5 = GdiFont (this.#font5, fontSize);
+    if (BasePanel.#font5List[fontSize]===null)
+      BasePanel.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
+    this.#font5 = BasePanel.#font5List[fontSize];
   }
 }
 
-class RatingsPanel extends TopPanel {
-  #starWidth;
-  #starHeight;
+class RatingsPanel extends BasePanel {
   static get emptyStar() { return '☆'; }
   static get solidStar() { return '★'; }
   static get maxRating() { return 5; }
+  #starWidth;
+  #starHeight;
   get starWidth() { return this.#starWidth; }
   get starHeight() { return this.#starHeight; }
   get cellWidth() { return this.width/(RatingsPanel.maxRating+1); }
 
-  constructor (fontName, maxFontSizeRatio) {
-    super (fontName, maxFontSizeRatio);
+  constructor (fontName, fontSizeRatioMax) {
+    super (fontName, fontSizeRatioMax);
   }
 
-  isWindowOverflow (w,h) { return this.starWidth*(RatingsPanel.maxRating+1)>w || this.starHeight>h; }
-  isWindowUnderflow (w,h) { return this.starWidth*(RatingsPanel.maxRating+1)<w && this.starHeight<h; }
-
-  setTinyFontSize (gr, fontSize) {
-    super.setTinyFontSize (fontSize);
-    this.setStarSizes (gr);    
-  }
-
-  setStarSizes (gr) {
-    this.#starWidth = gr.CalcTextWidth (RatingsPanel.solidStar, this.tinyFont);
-    this.#starHeight = gr.CalcTextHeight (RatingsPanel.solidStar, this.tinyFont);
+  calcTinyFontSize (cbWidth, cbHeight, wWidth, wHeight) {
+    let loSize = FONT_SIZE_MIN;
+    let hiSize = Math.floor (Math.max (loSize+1, Math.max (FONT_SIZE_MAX+1, Math.max (this.fb2kFont.Size, this.fb2kFont.Size*this.fontSizeRatioMax))));
+    while (true) {
+      super.setTinyFontSize (Math.floor ((hiSize+loSize) / 2));
+      this.#starWidth = cbWidth (RatingsPanel.solidStar, this.tinyFont);
+      this.#starHeight = cbHeight (RatingsPanel.solidStar, this.tinyFont);
+      if (loSize>=this.tinyFont.Size)
+        break;
+      if (this.starWidth*(RatingsPanel.maxRating+1)<=wWidth && this.starHeight<=wHeight)
+        loSize = this.tinyFont.Size;
+      else
+        hiSize = this.tinyFont.Size;
+    }
   }
 }
 
@@ -99,8 +105,8 @@ class BaseTrack {
   get path() { return this.#path; }
   get rawPath() { return this.#rawPath; }
   get noTrack() { return this.#rawPath===null; }
-  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile (this.#rawPath); }
-  get isStream() { return this.#rawPath!==null && ! BaseTrack.isRawPathAFile (this.#rawPath); }
+  get isFile() { return this.#rawPath!==null && BaseTrack.isRawPathAFile(this.#rawPath); }
+  get isStream() { return this.#rawPath!==null && ! BaseTrack.isRawPathAFile(this.#rawPath); }
 
   parse (h) {
     this.#path = h===null? null : h.Path;
@@ -160,12 +166,12 @@ function on_metadb_changed (hList, isFromHook) {
 }
 
 function on_mouse_lbtn_up (x,y) {
-  if (x<0 || y<0 || x>window.Width || y>window.Height)
+  if (x<0 || y<0 || x>=window.Width || y>=window.Height)
     return;
   const h = fb.GetNowPlaying() ?? fb.GetFocusItem();
   if (h!==null) {
-    const newRating = Math.min (Math.floor(x/ratingsPanel.cellWidth+0.5), RatingsPanel.maxRating);
-    fb.RunContextCommandWithMetadb ("Playback Statistics/Rating/" + (newRating<1? '<not set>' : newRating), h);
+    const n = Math.min (Math.floor(x/ratingsPanel.cellWidth+0.5), RatingsPanel.maxRating);
+    fb.RunContextCommandWithMetadb ("Playback Statistics/Rating/" + (n<1? '<not set>' : n), h);
   }
 }
 
@@ -187,20 +193,11 @@ function on_mouse_leave() {
 function on_paint (gr) {
   if (dirtySize) {
     dirtySize = false;
-    ratingsPanel.setTinyFontSize (gr, ratingsPanel.uiFont.Size);
     if (window.MinHeight==0) {
-      window.MinWidth = ratingsPanel.starWidth*(RatingsPanel.maxRating+1);
-      window.MinHeight = ratingsPanel.starHeight;
+      window.MinWidth = gr.CalcTextWidth (RatingsPanel.solidStar,ratingsPanel.fb2kFont) * (RatingsPanel.maxRating+1);
+      window.MinHeight = gr.CalcTextHeight (RatingsPanel.solidStar,ratingsPanel.fb2kFont);
     }
-    if (ratingsPanel.isWindowUnderflow(window.Width,window.Height))
-      while (ratingsPanel.tinyFont.Size<ratingsPanel.maxFontSize) {
-        ratingsPanel.setTinyFontSize (gr, ratingsPanel.tinyFont.Size+1);
-        if (! ratingsPanel.isWindowUnderflow(window.Width,window.Height)) {
-          if (ratingsPanel.isWindowOverflow(window.Width,window.Height))
-            ratingsPanel.setTinyFontSize (gr, ratingsPanel.tinyFont.Size-1);
-          break;
-        }
-      }
+    ratingsPanel.calcTinyFontSize ((s,f)=> gr.CalcTextWidth(s,f), (s,f)=> gr.CalcTextHeight(s,f), window.Width, window.Height);
   }
 
   if (ratingsTrack.noTrack)

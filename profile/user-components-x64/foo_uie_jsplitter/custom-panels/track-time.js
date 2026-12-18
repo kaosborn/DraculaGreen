@@ -15,7 +15,11 @@ const DT_NOPREFIX  = 0x00000800;
 const IDC_ARROW = 32512;
 const IDC_HAND  = 32649;
 
-class TopPanel {
+const FONT_SIZE_MIN = 3;
+const FONT_SIZE_MAX = 72;
+
+class BasePanel {
+  static #font5List = new Array(FONT_SIZE_MAX+1).fill(null);
   #fgColor1;
   #fgColor2;
   #bgColor;
@@ -25,13 +29,13 @@ class TopPanel {
   get fgColor1() { return this.#fgColor1; }
   get fgColor2() { return this.#fgColor2; }
   get bgColor() { return this.#bgColor; }
-  get uiFont() { return this.#font0; }
+  get fb2kFont() { return this.#font0; }
   get tinyFont() { return this.#font5; }
 
   constructor (fontName) {
     this.font5Name = fontName;
     this.initColors();
-    this.initFont (fontName);
+    this.initFont();
   }
 
   initColors() {
@@ -42,14 +46,17 @@ class TopPanel {
 
   initFont() {
     this.#font0 = window.GetFontCUI(0);
-    this.#font5 = GdiFont (this.#font5Name, this.#font5? this.#font5.Size : this.#font0.Size);
   }
 
-  set tinyFontSize (fontSize) { this.#font5 = GdiFont (this.#font5Name, fontSize); }
+  setTinyFontSize (fontSize) {
+    if (BasePanel.#font5List[fontSize]===null)
+      BasePanel.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
+    this.#font5 = BasePanel.#font5List[fontSize];
+  }
 }
 
-class TimePanel extends TopPanel {
-  #maxFontSizeRatio;
+class TimePanel extends BasePanel {
+  #fontSizeRatioMax;
   #dividerWidth;
   #denominatorString;
   #playbackTime;
@@ -61,9 +68,9 @@ class TimePanel extends TopPanel {
     this.#playbackTime = 0;
   }
 
-  constructor (fontName, maxFontSizeRatio) {
+  constructor (fontName, fontSizeRatioMax) {
     super (fontName);
-    this.#maxFontSizeRatio = maxFontSizeRatio;
+    this.#fontSizeRatioMax = fontSizeRatioMax;
     this.setNoTrack();
   }
 
@@ -78,15 +85,19 @@ class TimePanel extends TopPanel {
   get numeratorString() { return TimePanel.secondsToHHMMSS (Math.floor(this.#playbackTime-this.#playbackStartTime)); }
   get isTrack() { return this.#denominatorString!==null; }
 
-  calcTinyFontSize (w, gr) {
-    let newSize = Math.floor (Math.max (this.uiFont.Size, this.uiFont.Size*this.#maxFontSizeRatio));
-    do {
-      this.tinyFontSize = newSize;
-      if (gr.CalcTextHeight('M',this.tinyFont)*0.85<=window.Height && gr.CalcTextWidth('0.00.00.M.0.00.00',this.tinyFont)<=window.Width)
+  calcTinyFontSize (cbWidth, cbHeight, wWidth, wHeight) {
+    let loSize = FONT_SIZE_MIN;
+    let hiSize = Math.floor (Math.max (loSize+1, Math.max (FONT_SIZE_MAX+1, Math.max (this.fb2kFont.Size, this.fb2kFont.Size*this.#fontSizeRatioMax))));
+    while (true) {
+      this.setTinyFontSize (Math.floor ((hiSize+loSize) / 2));
+      if (loSize>=this.tinyFont.Size)
         break;
-      newSize--;
-    } while (newSize>=this.uiFont.Size);
-    this.#dividerWidth = gr.CalcTextWidth ('M.', timePanel.tinyFont);
+      if (cbHeight('M',this.tinyFont)*0.85<=wHeight && cbWidth('0.00.00.M.0.00.00',this.tinyFont)<=wWidth)
+        loSize = this.tinyFont.Size;
+      else
+        hiSize = this.tinyFont.Size;
+    }
+    this.#dividerWidth = cbWidth ('M.', timePanel.tinyFont);
   }
 
   set playbackTime (playTimeSeconds) {
@@ -104,6 +115,7 @@ class TimePanel extends TopPanel {
     this.#denominatorString = denominatorString!='?'? denominatorString : TimePanel.secondsToHHMMSS (Math.floor(playTimeSeconds));
   }
 }
+
 const timePanel = new TimePanel ('Tahoma', 6);
 
 let hotPointer = false;
@@ -161,11 +173,10 @@ function on_paint (gr) {
   if (dirtySize) {
     dirtySize = false;
     if (window.MinHeight==0) {
-      timePanel.tinyFontSize = timePanel.uiFont.Size;
-      window.MinWidth = gr.CalcTextWidth ('00.00.M.00.00', timePanel.tinyFont);
-      window.MinHeight = gr.CalcTextHeight ('M', timePanel.tinyFont)*0.85;
+      window.MinWidth = gr.CalcTextWidth ('00.00.M.00.00', timePanel.fb2kFont);
+      window.MinHeight = gr.CalcTextHeight ('M', timePanel.fb2kFont)*0.85;
     }
-    timePanel.calcTinyFontSize (window, gr);
+    timePanel.calcTinyFontSize ((s,f)=> gr.CalcTextWidth(s,f), (s,f)=> gr.CalcTextHeight(s,f), window.Width, window.Height);
   }
   if (timePanel.isTrack) {
     const numeratorStringWidth = gr.CalcTextWidth (timePanel.numeratorString, timePanel.tinyFont);
@@ -177,9 +188,9 @@ function on_paint (gr) {
 }
 
 function on_playback_dynamic_info_track() {
-  console.log('::TIM::on_playback_dynamic_info_track::');
   const h = fb.GetNowPlaying();
   if (h!==null)
+    // assert ! h.RawPath.startsWith('file:')
     if (fb.StopAfterCurrent)
       fb.Stop();
     else {
