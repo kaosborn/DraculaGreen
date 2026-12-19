@@ -11,6 +11,9 @@ const DT_WORDBREAK = 0x00000010;
 const DT_CALCRECT  = 0x00000400;
 const DT_NOPREFIX  = 0x00000800;
 
+const FONT_SIZE_MIN = 3;
+const FONT_SIZE_MAX = 72;
+
 String.prototype.qmToNull = function() { return this=='?' ? null : this; };
 String.prototype.qmOrEmptyToNull = function() { return this.length==0 || this=='?' ? null : this; };
 String.prototype.emptyToNull = function() { return this.length==0 ? null : this; };
@@ -24,45 +27,131 @@ function getOrbitFlags(orbit) {
     DT_LEFT|DT_BOTTOM,  DT_CENTER|DT_BOTTOM,  DT_RIGHT|DT_BOTTOM] [orbit>=0? orbit%9 : orbit%9+9];
 }
 
-class TopPanel {
+class BasePanel {
+  #bgColor;
   #fgColor1;
   #fgColor2;
-  #bgColor;
   #font0;
   #font1;
+  #font1List;
+  #font1SizeMaxFactor;
   #font3;
-  siteFontSizeMaxFactor;
+  #font3List;
+  #font3SizeMaxFactor;
   #font5;
+
+  get bgColor() { return this.#bgColor; }
+  get fgColor1() { return this.#fgColor1; }
+  get fgColor2() { return this.#fgColor2; }
+  get fb2kFont() { return this.#font0; }
+  get marqueeFont() { return this.#font1; }
+  get bodyFont() { return this.#font3; }
+  get tinyFont() { return this.#font5; }
+  get font1Name() { return 'Segoe'; }
+  get font1SizeMax() { return Math.min (FONT_SIZE_MAX, Math.floor(this.#font0.Size*this.#font1SizeMaxFactor)); }
+  get font3Name() { return 'Segoe UI'; }
+  get font3SizeMax() { return Math.min (FONT_SIZE_MAX, Math.floor(this.#font0.Size*this.#font3SizeMaxFactor)); }
+  get font5Name() { return 'Tahoma'; }
+  get hideSubpanelsOnStream() { return true; }
+ 
+  constructor (metaFontSizeMaxFactor, siteFontSizeMaxFactor) {
+    this.#font1List = new Array(FONT_SIZE_MAX+1).fill(null);
+    this.#font1SizeMaxFactor = metaFontSizeMaxFactor;
+    this.#font3List = new Array(FONT_SIZE_MAX+1).fill(null);
+    this.#font3SizeMaxFactor = siteFontSizeMaxFactor;
+    this.initFont();
+    this.initColors();
+  }
+
+  initColors() {
+    this.#bgColor = window.GetColourCUI(3);
+    this.#fgColor1 = window.GetColourCUI(0);
+    this.#fgColor2 = window.GetColourCUI(1);
+  }
+
+  initFont() {
+    this.#font0 = window.GetFontCUI(0);
+    this.#font5 = GdiFont (this.font5Name, this.#font0.Size);
+  }
+
+  setFont1Size (size) {
+    if (this.#font1List[size]===null)
+      this.#font1List[size] = GdiFont (this.font1Name, size);
+    this.#font1 = this.#font1List[size];
+  }
+
+  setFont3Size (size) {
+    if (this.#font3List[size]===null)
+      this.#font3List[size] = GdiFont (this.font3Name, size);
+    this.#font3 = this.#font3List[size];
+  }
+
+  setSubpanelVisibility (w, subpanelName, isHidden) {
+    if (infoTrack!==null && this.hideSubpanelsOnStream)
+      for (let px=0; px<w.GetPanelCount(); px++) {
+        const p = w.GetPanelByIndex(px);
+        if (p.Name==subpanelName)
+          p.Hidden = isHidden;
+      }
+  }
+}
+
+class InfoPanel extends BasePanel {
   #metaScope;             // <0:disable; 0:trackTitle, 1:trackArtist, 2:albumTitleAlbumDate, 3:genreComment
   #metaOrbit;
-  #metaFontSizeMaxFactor;
   #techScope;             // <0:disable; 0:codec, 1:rate, 2:tool, 3:tag, 4:server, 5:paths, 6:station
   #techOrbit;
   #siteScope;             // <0:disable; 0:station, 2:codecRate, 3:tool, 4:server, 5:path
   #siteOrbit;
   #minLineCount;
-
-  get fgColor1() { return this.#fgColor1; }
-  get fgColor2() { return this.#fgColor2; }
-  get bgColor() { return this.#bgColor; }
-  get appFont() { return this.#font0; }
-  get marqueeFont() { return this.#font1; }
-  get bodyFont() { return this.#font3; }
-  get tinyFont() { return this.#font5; }
-  get minMarqueeFontSize() { return -1; }
-  get maxMarqueeFontSize() { return this.#font0.Size*this.#metaFontSizeMaxFactor; }
-  get font1Name() { return 'Segoe'; }
-  get font3Name() { return 'Segoe UI'; }
-  get font5Name() { return 'Tahoma'; }
   get metaScope() { return this.#metaScope; }
   get metaOrbit() { return this.#metaOrbit; }
-  get metaFontSizeMaxFactor() { return this.#metaFontSizeMaxFactor; }
   get techScope() { return this.#techScope; }
   get techOrbit() { return this.#techOrbit; }
   get siteScope() { return this.#siteScope; }
   get siteOrbit() { return this.#siteOrbit; }
   get minLineCount() { return this.#minLineCount; }
-  get hideSubpanelsOnStream() { return true; }
+
+  constructor (metaScope, metaOrbit, metaFontSizeMaxFactor, techScope, techOrbit, siteScope, siteOrbit, siteFontSizeMaxFactor, minLineCount) {
+    super (metaFontSizeMaxFactor, siteFontSizeMaxFactor);
+    this.#metaScope = metaScope;
+    this.#metaOrbit = metaOrbit%9;
+    this.#techScope = techScope;
+    this.#techOrbit = techOrbit%9;
+    this.#siteScope = siteScope;
+    this.#siteOrbit = siteOrbit%9;
+    this.#minLineCount = minLineCount;
+  }
+
+  setMarqueeFontSizeByLineCount (cbHeight, lineCount, panelHeight) {
+    if (lineCount<1)
+      lineCount = 1;
+    let loSize = FONT_SIZE_MIN;
+    let hiSize = Math.max(loSize,this.font1SizeMax)+1;
+    while (true) {
+      this.setFont1Size (Math.floor((hiSize+loSize)/2));
+      if (loSize>=this.marqueeFont.Size)
+        break;
+      if (cbHeight('M',this.marqueeFont)*(Math.max(0,lineCount))<=panelHeight)
+        loSize = this.marqueeFont.Size;
+      else
+        hiSize = this.marqueeFont.Size;
+    }
+  }
+
+  setBodyFontSizeByLineWidth (cbWidth, cbHeight, text, panelWidth, panelHeight) {
+    let loSize = FONT_SIZE_MIN;
+    let hiSize = Math.max(loSize,this.font3SizeMax)+1;
+    while (true) {
+      this.setFont3Size (Math.floor((hiSize+loSize)/2));
+      if (loSize>=this.bodyFont.Size)
+        break;
+      if (cbWidth(text,this.bodyFont)<=panelWidth && cbHeight('M',this.bodyFont)<=panelHeight)
+        loSize = this.bodyFont.Size;
+      else
+        hiSize = this.bodyFont.Size;
+    }
+  }
 
   invertTechOrbit (w) {
     this.#techOrbit = -this.#techOrbit-1;
@@ -72,67 +161,6 @@ class TopPanel {
   invertTechScope (w) {
     this.#techScope = -this.#techScope-1;
     w.SetProperty ('TECH_INFO_SCOPE', this.#techScope);
-  }
-
-  setMarqueeFontSizeByLineCount (w, gr, lineCount) {
-    if (lineCount<1)
-      lineCount = 1;
-    let trySize = this.maxMarqueeFontSize;
-    for (let font1Size = trySize; font1Size>this.appFont.Size; font1Size--) {
-      this.#font1 = gdi.Font (this.font1Name, font1Size);
-      if (gr.CalcTextHeight('M',this.#font1)*(Math.max(0,lineCount))<=w.Height)
-        break;
-    }
-  }
-
-  setFont3SizeByLineWidth (w, gr, text) {
-    for (let fontSize = this.appFont.Size*this.siteFontSizeMaxFactor; fontSize>2; fontSize--) {
-      this.#font3 = gdi.Font (this.font1Name, fontSize);
-      if (gr.CalcTextWidth(text,this.#font3)<=w.Width && gr.CalcTextHeight('M',this.#font3)<=w.Height)
-        break;
-    }
-  }
- 
-  constructor (metaScope, metaOrbit, metaFontSizeMaxFactor, techScope, techOrbit, siteScope, siteOrbit, siteFontSizeMaxFactor, minLineCount) {
-    this.initColors();
-    this.initFont();
-    this.#metaScope = metaScope;
-    this.#metaOrbit = metaOrbit%9;
-    this.#metaFontSizeMaxFactor = metaFontSizeMaxFactor;
-    this.#techScope = techScope;
-    this.#techOrbit = techOrbit%9;
-    this.#siteScope = siteScope;
-    this.#siteOrbit = siteOrbit%9;
-    this.siteFontSizeMaxFactor = siteFontSizeMaxFactor;
-    this.#minLineCount = minLineCount;
-  }
-
-  initColors() {
-    this.#fgColor1 = window.GetColourCUI(0);
-    this.#fgColor2 = window.GetColourCUI(1);
-    this.#bgColor = window.GetColourCUI(3);
-  }
-
-  initFont() {
-    this.#font0 = window.GetFontCUI(0);
-    this.#font1 = GdiFont (this.font1Name, this.#font0.Size);
-    this.#font3 = GdiFont (this.font3Name, this.#font0.Size);
-    this.#font5 = GdiFont (this.font5Name, this.#font0.Size);
-  }
-}
-
-class InfoPanel extends TopPanel {
-  constructor (metaScope, metaOrbit, metaFontSizeMaxFactor, techScope, techOrbit, siteScope, siteOrbit, siteFontSizeMaxFactor, minLineCount) {
-    super (metaScope, metaOrbit, metaFontSizeMaxFactor, techScope, techOrbit, siteScope, siteOrbit, siteFontSizeMaxFactor, minLineCount);
-  }
-
-  setSubpanelVisibility (w, subpanelName, isHidden) {
-    if (infoTrack!==null && this.hideSubpanelsOnStream)
-      for (let px=0; px<window.GetPanelCount(); px++) {
-        const p = w.GetPanelByIndex(px);
-        if (p.Name==subpanelName)
-          p.Hidden = isHidden;
-      }
   }
 }
 
@@ -326,8 +354,9 @@ class InfoTrack extends BaseTrack {
     this.#metaLines = null;
   }
 
-  parse (h) {
+  parse (pi, fi) {
     this.init();
+    const h = pi ?? fi;
     if (h===null)
       return;
     super.parse (h);
@@ -481,11 +510,11 @@ const infoPanel = new InfoPanel (
   window.GetProperty ('TECH_INFO_ORBIT', 6),
   window.GetProperty ('SITE_INFO_SCOPE', 0),
   window.GetProperty ('SITE_INFO_ORBIT', 0),
-  window.GetProperty ('SITE_INFO_FONT_SIZE_MAX_FACTOR', '1.7'),
+  window.GetProperty ('SITE_INFO_FONT_SIZE_MAX_FACTOR', 1.7),
   window.GetProperty ('MIN_LINE_COUNT', 1));
 
 const infoTrack = new InfoTrack();
-infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
 
 /////
 
@@ -502,33 +531,32 @@ function on_font_changed() {
 }
 
 function on_item_focus_change (px,ix0,ix1) {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_metadb_changed() {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
 }
 
 function on_mouse_lbtn_dblclk (x,y,m) {
   infoPanel.invertTechScope (window);
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_paint (gr) {
+  if (window.Height==0)
+    return;
   if (dirtySize) {
     dirtySize = false;
-    if (window.MinHeight==0 && window.Height>0) {
-      window.MinHeight = gr.CalcTextHeight('M',infoPanel.bodyFont)*infoPanel.minLineCount;
-      window.MinWidth = gr.CalcTextWidth('M',infoPanel.appFont)*10;
+    if (window.MinHeight==0) {
+      window.MinHeight = gr.CalcTextHeight('M',infoPanel.fb2kFont)*infoPanel.minLineCount;
+      window.MinWidth = gr.CalcTextWidth('M',infoPanel.fb2kFont)*10;
     }
-    infoPanel.setMarqueeFontSizeByLineCount (window, gr, Math.max(3,infoPanel.metaScope+1));
-    infoPanel.setFont3SizeByLineWidth (window, gr, infoTrack.station);
+    infoPanel.setBodyFontSizeByLineWidth ((s,f)=> gr.CalcTextWidth(s,f), (s,f)=> gr.CalcTextHeight(s,f), infoTrack.station, window.Width, window.Height);
+    infoPanel.setMarqueeFontSizeByLineCount ((s,f)=> gr.CalcTextHeight(s,f), Math.max(3,infoPanel.metaScope+1), window.Height);
   }
-  else if (window.Height==0)
-    return;
-
   infoPanel.setSubpanelVisibility (window, 'Waveform minibar (mod)', infoTrack.isStream);
 
   if (infoTrack.siteLines!==null)
@@ -562,22 +590,28 @@ function on_playback_dynamic_info() {
 }
 
 function on_playback_dynamic_info_track() {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playback_new_track(h) {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
+  window.Repaint();
+}
+
+function on_playback_starting(c,p) {
+  dirtySize = true;
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playback_stop(r) {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 
 function on_playlist_switch() {
-  infoTrack.parse (fb.GetNowPlaying() ?? fb.GetFocusItem());
+  infoTrack.parse (fb.GetNowPlaying(), fb.GetFocusItem());
   window.Repaint();
 }
 

@@ -15,32 +15,32 @@ const FONT_SIZE_MIN = 3;
 const FONT_SIZE_MAX = 72;
 
 class BasePanel {
-  static #font5List = new Array(FONT_SIZE_MAX+1).fill(null);
-  #fgColor1;
-  #fgColor2;
   #bgColor;
   #hlColor;
+  #fgColor1;
+  #fgColor2;
   #font0;
   #font5;
   #font5Name;
-  #fontSizeRatioMax;
+  #font5List;
+  #font5SizeMaxFactor;
   #width;
   #height;
-
+  get bgColor() { return this.#bgColor; }
+  get hlColor() { return this.#hlColor; }
   get fgColor1() { return this.#fgColor1; }
   get fgColor2() { return this.#fgColor2; }
-  get hlColor() { return this.#hlColor; }
-  get bgColor() { return this.#bgColor; }
   get fb2kFont() { return this.#font0; }
   get tinyFont() { return this.#font5; }
+  get font5Name() { return this.#font5Name; }
+  get font5SizeMax() { return Math.min (FONT_SIZE_MAX, Math.floor(this.#font0.Size*this.#font5SizeMaxFactor)); }
   get width() { return this.#width; }
-  get tinyFontName() { return this.#font5Name; }
-  get fontSizeRatioMax() { return this.#fontSizeRatioMax; }
 
-  constructor (fontName, fontSizeRatioMax) {
+  constructor (fontName, fontSizeMaxFactor) {
     this.initColors();
+    this.#font5List = new Array(FONT_SIZE_MAX+1).fill(null);
     this.#font5Name = fontName;
-    this.#fontSizeRatioMax = fontSizeRatioMax;
+    this.#font5SizeMaxFactor = fontSizeMaxFactor;
     this.initFont();
   }
 
@@ -50,20 +50,20 @@ class BasePanel {
   }
 
   initColors() {
-    this.#fgColor1 = window.GetColourCUI(0);
-    this.#fgColor2 = window.GetColourCUI(1);
     this.#bgColor = window.GetColourCUI(3);
     this.#hlColor = 0xFFffaa11;
+    this.#fgColor1 = window.GetColourCUI(0);
+    this.#fgColor2 = window.GetColourCUI(1);
   }
 
   initFont() {
     this.#font0 = window.GetFontCUI(0);
   }
 
-  setTinyFontSize (fontSize) {
-    if (BasePanel.#font5List[fontSize]===null)
-      BasePanel.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
-    this.#font5 = BasePanel.#font5List[fontSize];
+  setFont5Size (fontSize) {
+    if (this.#font5List[fontSize]===null)
+      this.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
+    this.#font5 = this.#font5List[fontSize];
   }
 }
 
@@ -77,15 +77,15 @@ class RatingsPanel extends BasePanel {
   get starHeight() { return this.#starHeight; }
   get cellWidth() { return this.width/(RatingsPanel.maxRating+1); }
 
-  constructor (fontName, fontSizeRatioMax) {
-    super (fontName, fontSizeRatioMax);
+  constructor (fontName, fontSizeMaxFactor) {
+    super (fontName, fontSizeMaxFactor);
   }
 
   calcTinyFontSize (cbWidth, cbHeight, wWidth, wHeight) {
     let loSize = FONT_SIZE_MIN;
-    let hiSize = Math.floor (Math.max (loSize+1, Math.max (FONT_SIZE_MAX+1, Math.max (this.fb2kFont.Size, this.fb2kFont.Size*this.fontSizeRatioMax))));
+    let hiSize = Math.max (loSize,this.font5SizeMax)+1;
     while (true) {
-      super.setTinyFontSize (Math.floor ((hiSize+loSize) / 2));
+      this.setFont5Size (Math.floor ((hiSize+loSize)/2));
       this.#starWidth = cbWidth (RatingsPanel.solidStar, this.tinyFont);
       this.#starHeight = cbHeight (RatingsPanel.solidStar, this.tinyFont);
       if (loSize>=this.tinyFont.Size)

@@ -19,44 +19,47 @@ const FONT_SIZE_MIN = 3;
 const FONT_SIZE_MAX = 72;
 
 class BasePanel {
-  static #font5List = new Array(FONT_SIZE_MAX+1).fill(null);
+  #bgColor;
   #fgColor1;
   #fgColor2;
-  #bgColor;
   #font0;
-  #font5Name;
   #font5;
+  #font5List;
+  #font5Name;
+  #font5SizeMaxFactor;
+  get bgColor() { return this.#bgColor; }
   get fgColor1() { return this.#fgColor1; }
   get fgColor2() { return this.#fgColor2; }
-  get bgColor() { return this.#bgColor; }
   get fb2kFont() { return this.#font0; }
   get tinyFont() { return this.#font5; }
+  get font5SizeMax() { return Math.min (FONT_SIZE_MAX, Math.floor(this.#font0.Size*this.#font5SizeMaxFactor)); }
 
-  constructor (fontName) {
-    this.font5Name = fontName;
-    this.initColors();
+  constructor (fontName, font5SizeMaxFactor) {
+    this.#font5List = new Array(FONT_SIZE_MAX+1).fill(null);
+    this.#font5Name = fontName;
+    this.#font5SizeMaxFactor = font5SizeMaxFactor;
     this.initFont();
+    this.initColors();
   }
 
   initColors() {
+    this.#bgColor = window.GetColourCUI(3);
     this.#fgColor1 = window.GetColourCUI(0);
     this.#fgColor2 = window.GetColourCUI(1);
-    this.#bgColor = window.GetColourCUI(3);
   }
 
   initFont() {
     this.#font0 = window.GetFontCUI(0);
   }
 
-  setTinyFontSize (fontSize) {
-    if (BasePanel.#font5List[fontSize]===null)
-      BasePanel.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
-    this.#font5 = BasePanel.#font5List[fontSize];
+  setFont5Size (fontSize) {
+    if (this.#font5List[fontSize]===null)
+      this.#font5List[fontSize] = GdiFont (this.#font5Name, fontSize);
+    this.#font5 = this.#font5List[fontSize];
   }
 }
 
 class TimePanel extends BasePanel {
-  #fontSizeRatioMax;
   #dividerWidth;
   #denominatorString;
   #playbackTime;
@@ -68,9 +71,8 @@ class TimePanel extends BasePanel {
     this.#playbackTime = 0;
   }
 
-  constructor (fontName, fontSizeRatioMax) {
-    super (fontName);
-    this.#fontSizeRatioMax = fontSizeRatioMax;
+  constructor (fontName, font5SizeMaxFactor) {
+    super (fontName, font5SizeMaxFactor);
     this.setNoTrack();
   }
 
@@ -87,9 +89,9 @@ class TimePanel extends BasePanel {
 
   calcTinyFontSize (cbWidth, cbHeight, wWidth, wHeight) {
     let loSize = FONT_SIZE_MIN;
-    let hiSize = Math.floor (Math.max (loSize+1, Math.max (FONT_SIZE_MAX+1, Math.max (this.fb2kFont.Size, this.fb2kFont.Size*this.#fontSizeRatioMax))));
+    let hiSize = Math.max (loSize,this.font5SizeMax)+1;
     while (true) {
-      this.setTinyFontSize (Math.floor ((hiSize+loSize) / 2));
+      this.setFont5Size (Math.floor((hiSize+loSize)/2));
       if (loSize>=this.tinyFont.Size)
         break;
       if (cbHeight('M',this.tinyFont)*0.85<=wHeight && cbWidth('0.00.00.M.0.00.00',this.tinyFont)<=wWidth)
@@ -97,7 +99,7 @@ class TimePanel extends BasePanel {
       else
         hiSize = this.tinyFont.Size;
     }
-    this.#dividerWidth = cbWidth ('M.', timePanel.tinyFont);
+    this.#dividerWidth = cbWidth ('M.',timePanel.tinyFont);
   }
 
   set playbackTime (playTimeSeconds) {
@@ -168,7 +170,7 @@ function on_mouse_leave() {
 }
 
 function on_paint (gr) {
-  if (window.Width==0 || window.Height==0)
+  if (window.Height==0)
     return;
   if (dirtySize) {
     dirtySize = false;
